@@ -1,6 +1,6 @@
 """Unit tests for forktree.preflight (slug, base-ref, allowlist)."""
 import unittest
-from src.forktree import preflight
+from forktree import preflight
 
 
 class TestSlug(unittest.TestCase):

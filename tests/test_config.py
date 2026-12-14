@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import config
+from forktree import config
 
 
 class TestFlatten(unittest.TestCase):
@@ -97,7 +97,7 @@ class TestResolveConfig(unittest.TestCase):
 
 class TestAllowedRoot(unittest.TestCase):
     def test_enforce_passes_when_inside(self):
-        from src.forktree import preflight
+        from forktree import preflight
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             sub = root / "project"
@@ -106,7 +106,7 @@ class TestAllowedRoot(unittest.TestCase):
 
     def test_enforce_fails_outside(self):
         from forktree.errors import PreflightError
-        from src.forktree import preflight
+        from forktree import preflight
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             other = root / "other" / "project"
@@ -115,6 +115,6 @@ class TestAllowedRoot(unittest.TestCase):
                 preflight.enforce_allowlist(other, str(root / "allowed"))
 
     def test_empty_allows_anywhere(self):
-        from src.forktree import preflight
+        from forktree import preflight
         with tempfile.TemporaryDirectory() as t:
             preflight.enforce_allowlist(Path(t), "")  # no raise
