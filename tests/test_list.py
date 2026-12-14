@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import config, output, worktree, preflight
+from forktree import config, output, worktree, preflight
 
 
 def _git(cwd, *args):
@@ -52,7 +52,7 @@ class TestList(unittest.TestCase):
 
     def test_json_keys_sorted(self):
         rows = []
-        from src.forktree.worktree import WorktreeInfo
+        from forktree.worktree import WorktreeInfo
         rows.append(WorktreeInfo(
             slug="s", path=Path("/tmp/s"), branch="s", dirty=False, age_days=0,
         ))

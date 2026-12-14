@@ -12,7 +12,7 @@ The authoritative requirements, design, task plan, and final-review notes are in
 
 - **Language:** Python 3.11+ (uses `tomllib`, `subprocess`, `pathlib`, `argparse`, `unittest`).
 - **Deps:** stdlib only. No third-party. No `pip install` of extras for the runtime.
-- **Dev deps:** none required; tests are stdlib `unittest`. Add `pytest` only if a contributor asks for it.
+- **Dev deps:** none beyond the stdlib; tests use `unittest` and run from a per-checkout `.venv` editable install. Add `pytest` only if a contributor asks for it.
 - **Platforms:** Linux + macOS. Windows is out of MVP scope.
 
 ## Repository layout
@@ -59,21 +59,23 @@ forktree/
 - **Time fields** come from `git log -1 --format=%ct`, never `time.time()` — keeps determinism.
 - **JSON output keys** are sorted and stable.
 - **Disk estimate** uses `du -sb` on the source worktree; falls back to `git count-objects --verbose` for new/empty repos.
+- **Tests import only `forktree.*`, never `src.*`.** Run them with the per-checkout `.venv/bin/python` (or `python3` after `source .venv/bin/activate`). A global `pip install --user -e .` can point at another checkout, so it must not be the test path.
 
 ## Dev commands
 
 ```bash
-# Install editable
-python3.11 -m pip install --user -e .
+# Create a per-checkout virtualenv and install this checkout editable
+python3 -m venv .venv
+.venv/bin/pip install -e .
 
 # Run CLI
-forktree --help
+.venv/bin/forktree --help
 
 # Tests (stdlib unittest, no extra deps)
-python3.11 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 
 # Smoke test (full create/list/remove/gc cycle on a throwaway repo)
-python3.11 -m unittest tests.test_smoke -v
+.venv/bin/python -m unittest tests.test_smoke -v
 ```
 
 ## Things to NOT do

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import config, git, preflight, worktree
+from forktree import config, git, preflight, worktree
 
 
 def _git(cwd, *args, check=True):

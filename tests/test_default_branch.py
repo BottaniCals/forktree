@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import cli, git
+from forktree import cli, git
 from forktree.errors import GitError
 
 

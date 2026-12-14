@@ -1,6 +1,6 @@
 """Unit tests for forktree.git (parsing, argv construction, KiB→bytes)."""
 import unittest
-from src.forktree import git
+from forktree import git
 
 
 class TestPorcelainParsing(unittest.TestCase):

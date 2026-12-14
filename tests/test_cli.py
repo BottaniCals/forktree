@@ -1,6 +1,6 @@
 """CLI dispatch + exit-code matrix (REQ-1, REQ-3, REQ-4)."""
 import unittest
-from src.forktree import cli
+from forktree import cli
 
 
 class TestDispatch(unittest.TestCase):

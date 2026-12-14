@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import config, preflight, worktree
+from forktree import config, preflight, worktree
 from forktree.errors import PreflightError
 
 
