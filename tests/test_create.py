@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import config, git, output, preflight, worktree, errors
+from forktree import config, git, output, preflight, worktree, errors
 
 
 def _git(cwd, *args):
