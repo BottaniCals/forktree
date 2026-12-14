@@ -17,8 +17,10 @@ For development:
 ```bash
 git clone https://github.com/BottaniCals/forktree.git
 cd forktree
-python3.11 -m pip install --user -e .
-forktree --help
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/forktree --help
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 ## Quick start
