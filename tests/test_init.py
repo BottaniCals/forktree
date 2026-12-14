@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import cli, config
-from src.forktree.errors import PreflightError
+from forktree import cli, config
+from forktree.errors import PreflightError
 
 
 def _git(cwd, *args):
