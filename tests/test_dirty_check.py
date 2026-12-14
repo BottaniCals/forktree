@@ -25,8 +25,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from src.forktree import cli, preflight
-from src.forktree.config import Config
+from forktree import cli, preflight
+from forktree.config import Config
 
 
 DIRTY_MESSAGE = "forktree: create: source tree is dirty; pass --skip-dirty-check to override"

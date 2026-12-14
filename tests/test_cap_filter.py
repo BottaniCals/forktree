@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.forktree import cli, preflight
-from src.forktree.config import DEFAULTS, Config
-from src.forktree.worktree import count_forktree_worktrees
+from forktree import cli, preflight
+from forktree.config import DEFAULTS, Config
+from forktree.worktree import count_forktree_worktrees
 
 
 def _git(cwd, *args):
@@ -64,7 +64,7 @@ class TestCapFilterIgnoresNonForktreeWorktrees(unittest.TestCase):
     def test_doctor_cap_section_reports_zero(self):
         cfg = DEFAULTS
         # Force doctor to use the default config for this project.
-        from src.forktree.doctor import collect_report
+        from forktree.doctor import collect_report
         report = collect_report(
             self.project,
             environ={},
