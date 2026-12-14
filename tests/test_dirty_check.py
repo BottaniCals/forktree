@@ -71,10 +71,13 @@ class _RepoCase(unittest.TestCase):
         self.xdg = self.root / "xdg"
         self.xdg.mkdir(parents=True, exist_ok=True)
         # Isolate from the developer's real ~/.config/forktree/config.toml and
-        # from a stray FORKTREE_STRICT=1 in the environment.
+        # from a stray FORKTREE_STRICT=1 in the environment. Some hosts put
+        # TMPDIR under a repository, so bound git's upward discovery to the
+        # fixture root; repositories created inside it are still found.
         patcher = mock.patch.dict(os.environ, {
             "XDG_CONFIG_HOME": str(self.xdg),
             "FORKTREE_STRICT": "",
+            "GIT_CEILING_DIRECTORIES": str(self.root),
         })
         patcher.start()
         self.addCleanup(patcher.stop)
