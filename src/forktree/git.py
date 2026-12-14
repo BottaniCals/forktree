@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 from forktree.errors import GitError
 
@@ -70,6 +70,7 @@ def run_tool(
     check: bool = True,
     subcommand: str = "?",
     input: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
 ) -> GitResult:
     """Run an external command (argv list, no shell). On nonzero return + check=True, raise GitError."""
     try:
@@ -81,6 +82,7 @@ def run_tool(
             text=True,
             timeout=timeout,
             input=input,
+            env=dict(env) if env is not None else None,
         )
     except subprocess.TimeoutExpired as e:
         raise GitError(
@@ -111,13 +113,17 @@ def run_git(
     check: bool = True,
     timeout: float = 30.0,
     subcommand: str = "?",
+    input: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
 ) -> GitResult:
     """Build `git -C <project_path> <args>` and run it."""
     argv = ["git"]
     if project_path is not None:
         argv.extend(["-C", str(project_path)])
     argv.extend(args)
-    return run_tool(argv, timeout=timeout, check=check, subcommand=subcommand)
+    return run_tool(
+        argv, timeout=timeout, check=check, subcommand=subcommand, input=input, env=env,
+    )
 
 
 def git_version() -> str:
@@ -235,19 +241,96 @@ def last_commit_epoch(project_path: Path, rev: str) -> Optional[int]:
     return int(out)
 
 
+_REMOTE_HEAD_TIMEOUT = 10.0
+
+
+def _parse_remote_head_symref(stdout: str) -> Optional[str]:
+    """Extract the branch name from ``git ls-remote --symref <remote> HEAD``.
+
+    The HEAD advertisement is a line of the form ``ref: refs/heads/<name>\\tHEAD``.
+    Returns ``None`` when the output carries no usable HEAD symref; an empty
+    advertisement means the remote is reachable but its HEAD is missing or
+    dangling, which must fall through rather than resolve to an empty name.
+    """
+    for raw in (stdout or "").splitlines():
+        fields = raw.strip().split()
+        if len(fields) < 3 or fields[0] != "ref:" or fields[2] != "HEAD":
+            continue
+        target = fields[1]
+        if target.startswith("refs/heads/"):
+            name = target[len("refs/heads/"):]
+            if name:
+                return name
+    return None
+
+
+def _remote_head_branch(project_path: Path) -> Optional[str]:
+    """Default branch advertised by the ``origin`` remote, or ``None``.
+
+    A missing or unreachable remote, a probe timeout, and an empty HEAD
+    advertisement all yield ``None`` so resolution can fall through to the
+    cached and local sources. The probe is non-interactive and time-bounded so
+    it cannot stall an unattended sweep on a private remote.
+    """
+    try:
+        res = run_git(
+            project_path, "ls-remote", "--symref", "origin", "HEAD",
+            check=False,
+            timeout=_REMOTE_HEAD_TIMEOUT,
+            subcommand="gc",
+            input="",
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+    except GitError:
+        return None
+    if res.returncode != 0:
+        return None
+    return _parse_remote_head_symref(res.stdout or "")
+
+
 def default_branch(project_path: Path) -> str:
-    """Best-effort project default branch. Falls back to 'main'."""
+    """Resolve the project default branch without guessing.
+
+    Resolution order:
+
+    1. The branch advertised by the ``origin`` remote's HEAD.
+    2. The cached ``refs/remotes/origin/HEAD`` symref, accepted only when the
+       symref target actually resolves to a commit (a dangling symref reads
+       back fine but is not a usable merge target).
+    3. A local ``main`` branch, then a local ``master`` branch, each only when
+       the ref exists.
+
+    Raises ``GitError`` when none of those sources resolves, so callers never
+    compare worktrees against a branch name git cannot resolve.
+    """
+    remote_name = _remote_head_branch(project_path)
+    if remote_name:
+        return remote_name
+
     try:
         res = run_git(
             project_path, "symbolic-ref", "--short", "refs/remotes/origin/HEAD",
             check=True, subcommand="doctor",
         )
         ref = (res.stdout or "").strip()
-        if ref.startswith("origin/"):
-            return ref[len("origin/"):]
-        return ref or "main"
     except GitError:
-        return "main"
+        ref = ""
+    if ref.startswith("origin/"):
+        cached = ref[len("origin/"):]
+        if cached and rev_parse_verify(project_path, "refs/remotes/origin/HEAD") is not None:
+            return cached
+
+    for candidate in ("main", "master"):
+        if branch_exists(project_path, candidate):
+            return candidate
+
+    raise GitError(
+        subcommand="gc",
+        reason=(
+            "cannot determine default branch: no remote HEAD, no resolvable "
+            "refs/remotes/origin/HEAD, and neither local 'main' nor 'master' exists"
+        ),
+    )
 
 
 # ----- worktree/branch wrappers -----

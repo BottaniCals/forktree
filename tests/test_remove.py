@@ -71,3 +71,17 @@ class TestRemove(unittest.TestCase):
 
         worktree.remove(self.project, "squashed", force_if_lossless=False, cfg=cfg, verbose=False)
         self.assertFalse(created.path.exists())
+
+    def test_remove_merged_branch_with_dangling_origin_head(self):
+        cfg = config.Config()
+        ctx = preflight.PreflightContext(
+            project_path=self.project, slug="merged", requested_ref="HEAD", cfg=cfg,
+        )
+        results, base_sha, slug = preflight.run_preflights(ctx)
+        created = worktree.create(ctx, results, base_sha, slug)
+        _commit(created.path, "feature.txt", "feature")
+        _git(self.project, "merge", "--ff-only", "merged")
+        _git(self.project, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
+
+        worktree.remove(self.project, "merged", force_if_lossless=False, cfg=cfg, verbose=False)
+        self.assertFalse(created.path.exists())

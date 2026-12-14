@@ -8,8 +8,8 @@ from pathlib import Path
 from src.forktree import config, git, preflight, worktree
 
 
-def _git(cwd, *args):
-    return subprocess.run(["git", "-C", str(cwd)] + list(args), capture_output=True, text=True, check=True)
+def _git(cwd, *args, check=True):
+    return subprocess.run(["git", "-C", str(cwd)] + list(args), capture_output=True, text=True, check=check)
 
 
 def _make_repo(path: Path) -> None:
@@ -31,6 +31,14 @@ def _commit(path: Path, name: str, content: str, message: str) -> None:
 def _squash_merge(project: Path, branch: str) -> None:
     _git(project, "merge", "--squash", branch)
     _git(project, "commit", "-q", "-m", f"squash merge {branch}")
+
+
+def _init_bare(path: Path) -> None:
+    subprocess.run(["git", "init", "-q", "--bare", str(path)], capture_output=True, text=True, check=True)
+
+
+def _clone(remote: Path, clone: Path) -> None:
+    subprocess.run(["git", "clone", "-q", str(remote), str(clone)], capture_output=True, text=True, check=True)
 
 
 @unittest.skipUnless(shutil.which("git"), "git not on PATH")
@@ -108,3 +116,43 @@ class TestGc(unittest.TestCase):
         _git(self.project, "cherry-pick", shared_sha)
 
         self.assertFalse(git.is_branch_merged(self.project, "topic", "main"))
+
+    def test_gc_dry_run_with_dangling_origin_head(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            remote = root / "remote.git"
+            _init_bare(remote)
+            seed = root / "seed"
+            seed.mkdir()
+            _make_repo(seed)
+            _git(seed, "remote", "add", "origin", str(remote))
+            _git(seed, "push", "-q", "-u", "origin", "main")
+            _git(remote, "symbolic-ref", "HEAD", "refs/heads/main")
+
+            clone = root / "clone"
+            _clone(remote, clone)
+            _git(clone, "config", "user.email", "t@e.com")
+            _git(clone, "config", "user.name", "T")
+            _git(clone, "worktree", "add", "-q", str(clone / ".worktrees" / "feature"), "-b", "feature", "main")
+            _git(clone, "update-ref", "-d", "refs/remotes/origin/master", check=False)
+            _git(clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
+
+            cfg = config.Config()
+            res = worktree.gc(clone, idle_days=0, dry_run=True, cfg=cfg, verbose=False)
+            self.assertEqual(res.removed, ["feature"])
+
+    def test_master_only_repo_with_merged_worktree_is_gc_candidate(self):
+        with tempfile.TemporaryDirectory() as td:
+            project = Path(td)
+            _git(project, "init", "-q")
+            _git(project, "config", "user.email", "t@e.com")
+            _git(project, "config", "user.name", "T")
+            (project / "README.md").write_text("x")
+            _git(project, "add", "README.md")
+            _git(project, "commit", "-q", "-m", "init")
+            _git(project, "branch", "-M", "master")
+            _git(project, "worktree", "add", "-q", str(project / ".worktrees" / "feature"), "-b", "feature", "master")
+
+            cfg = config.Config()
+            res = worktree.gc(project, idle_days=0, dry_run=True, cfg=cfg, verbose=False)
+            self.assertEqual(res.removed, ["feature"])

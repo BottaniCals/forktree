@@ -282,8 +282,13 @@ def remove(
     force_if_lossless: bool,
     cfg: Config,
     verbose: bool,
+    default: str | None = None,
 ) -> None:
-    """Gate order: exists → clean → (merged OR (no unpushed AND --force-if-lossless))."""
+    """Gate order: exists → clean → (merged OR (no unpushed AND --force-if-lossless)).
+
+    ``default`` lets a caller that already resolved the default branch (``gc``)
+    reuse it instead of probing the remote once per removal.
+    """
     wt_path = (project_path / cfg.worktrees_dir / slug).resolve()
     if not wt_path.exists():
         raise PreflightError(check_name="remove", reason=f"no such worktree: {slug}", subcommand="remove")
@@ -299,7 +304,8 @@ def remove(
         if branch.startswith("refs/heads/"):
             branch = branch[len("refs/heads/"):]
 
-    default = g.default_branch(project_path)
+    if default is None:
+        default = g.default_branch(project_path)
     merged = bool(branch) and g.is_branch_merged(project_path, branch, default) if branch else False
     unpushed = bool(branch) and g.has_unpushed_commits(project_path, branch) if branch else True
 
@@ -366,7 +372,7 @@ def gc(
     failed: list[tuple[str, str]] = []
     for slug in plan_sorted:
         try:
-            remove(project_path, slug, force_if_lossless=True, cfg=cfg, verbose=verbose)
+            remove(project_path, slug, force_if_lossless=True, cfg=cfg, verbose=verbose, default=default)
             removed.append(slug)
         except (PreflightError, GitError) as e:
             failed.append((slug, e.reason))
