@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.3] — 2026-12-18
+
 ### Fixed
 
 - `gc` and `remove` no longer silently collect nothing when a clone's cached `refs/remotes/origin/HEAD` pointer is stale or dangling (for example after the remote default branch was renamed). The default branch is now resolved from the reachable remote's HEAD first, then from the cached symref only once its target resolves to a commit, then from a local `main` or `master` branch that actually exists. The previous hardcoded `"main"` fallback is gone. When no source resolves, the command fails with `forktree: gc: cannot determine default branch: ...` and exit `2` instead of comparing worktrees against a branch git cannot resolve.
